@@ -1,0 +1,36 @@
+# Chainlink CRE Workflow: USD to Crypto Price Conversion
+# Simulated via: cre workflow simulate --workflow ./workflows/price-convert.yaml
+name: price-convert
+description: "Converts integer USD amount to crypto using real-time price feeds"
+version: "1.0.0"
+
+trigger:
+  type: http
+  input:
+    amount:
+      type: integer
+      description: "USD amount (integer only — decimal rejected)"
+    token:
+      type: string
+      description: "Cryptocurrency token name (ethereum, solana, bitcoin)"
+
+actions:
+  - id: fetch-price
+    type: http_fetch
+    config:
+      url: "https://api.coingecko.com/api/v3/simple/price?ids=${trigger.input.token}&vs_currencies=usd"
+      method: GET
+    output:
+      pricePerUnit: "${response.body[trigger.input.token].usd}"
+
+  - id: compute-conversion
+    type: compute
+    config:
+      cryptoAmount: "${trigger.input.amount / actions.fetch-price.output.pricePerUnit}"
+
+output:
+  cryptoAmount: "${actions.compute-conversion.config.cryptoAmount}"
+  pricePerUnit: "${actions.fetch-price.output.pricePerUnit}"
+  inputAmount: "${trigger.input.amount}"
+  token: "${trigger.input.token}"
+  source: "chainlink_cre_simulated"
